@@ -9,6 +9,14 @@ print_help () {
     echo "$PROGRAM_NAME - Usage:"
     echo "    $PROGRAM_NAME --help                            Display this help message."
     echo "    $PROGRAM_NAME --tag <tag> --file <file>         Install dotfiles under <tag> in <file>."
+    echo "    $PROGRAM_NAME --tag <tag> --file <file> --dry-run"
+    echo "                                                    Show what would be done without changing anything."
+    echo
+    echo "A target that is a directory is linked as a whole directory. The link is"
+    echo "refused if a real (non-symlink) file or directory already exists there."
+    echo "Any link whose path is a real directory is refused."
+    echo
+    echo "Exit status: 0 on success, 1 on a usage error or refused link, 2 if a target was not found."
 }
 
 if [[ $# -eq 0 ]]; then
@@ -24,6 +32,8 @@ while [[ $# -gt 0 ]]; do
                         ;;
         -t | --tag)     tag="$2"
                         shift
+                        ;;
+        -n | --dry-run) dry_run=1
                         ;;
         -h | --help)    print_help
                         exit 0
@@ -63,6 +73,12 @@ fi
 # Relative targets are resolved against the directory containing the file
 base_dir="$(cd "$(dirname "$file")" && pwd)"
 
+status=0
+
+if [[ -n "$dry_run" ]]; then
+    echo "Dry run: no changes will be made."
+fi
+
 echo "Parsing '$file' for entries under '$tag'."
 
 while read -r line || [[ -n "$line" ]]; do
@@ -89,15 +105,43 @@ while read -r line || [[ -n "$line" ]]; do
         fi
 
         # Check target exists
-        if [[ ! -f "$target" ]]; then
+        if [[ ! -f "$target" && ! -d "$target" ]]; then
             echo "${RED}$PROGRAM_NAME: Target not found: '$target'.${RESET}" >&2
-            exit 2
+            status=2
+            continue
+        fi
+
+        if [[ -d "$target" ]]; then
+            # Link the directory itself. Trailing slashes would make ln follow
+            # the link or nest inside it, so drop all of them.
+            while [[ "$target" == ?*/ ]]; do target="${target%/}"; done
+            while [[ "$link" == ?*/ ]]; do link="${link%/}"; done
+        fi
+
+        # Never replace something real. ln would nest any link inside an
+        # existing real directory, and a directory link must not clobber a file.
+        if [[ -e "$link" && ! -L "$link" ]] && [[ -d "$link" || -d "$target" ]]; then
+            echo "${RED}$PROGRAM_NAME: Refusing to link '$link' to '$target':" \
+                 "a real file or directory already exists there." \
+                 "Move or remove it first.${RESET}" >&2
+            if [[ $status -eq 0 ]]; then
+                status=1
+            fi
+            continue
+        fi
+
+        if [[ -n "$dry_run" ]]; then
+            echo "Would create symbolic link '$link' to '$target'."
+            if [[ -e "$link" || -L "$link" ]]; then
+                echo "${YELLOW}'$link' already exists and would be overwritten.${RESET}"
+            fi
+            continue
         fi
 
         echo "Creating symbolic link '$link' to '$target'."
 
         # Alert user that existing file will be overwritten
-        if [[ -e "$link" ]]; then
+        if [[ -e "$link" || -L "$link" ]]; then
             echo "${YELLOW}File '$link' already exists. Overwriting...${RESET}"
         fi
 
@@ -110,5 +154,10 @@ while read -r line || [[ -n "$line" ]]; do
         ln -sfn "$target" "$link"
     fi
 done < "$file"
+
+if [[ $status -ne 0 ]]; then
+    echo "${RED}$PROGRAM_NAME: Finished with errors.${RESET}" >&2
+    exit $status
+fi
 
 echo "All done."
