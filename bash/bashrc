@@ -20,6 +20,12 @@ if [[ -x "/opt/homebrew/bin/brew" ]]; then
 fi
 
 
+# - Local Environment -
+
+# Machine-specific PATH and environment variables (applies to all shells)
+[[ -r "$HOME/.bash_env.local" ]] && . "$HOME/.bash_env.local"
+
+
 # - Quick Exit -
 
 # If not running interactively, don't do anything further
@@ -92,3 +98,9 @@ function mcd() {
 # If script exists and is readable, source it
 [[ -r "/usr/local/etc/profile.d/bash_completion.sh" ]] &&
     . "/usr/local/etc/profile.d/bash_completion.sh"
+
+
+# - Local Overrides -
+
+# Machine-specific settings that add to or supersede the above
+[[ -r "$HOME/.bashrc.local" ]] && . "$HOME/.bashrc.local"

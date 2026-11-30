@@ -105,3 +105,11 @@ set incsearch
 
 " Automatically hide buffers when abandoned
 set hidden
+
+
+" - Local Overrides -
+
+" Machine-specific settings that add to or supersede the above
+if filereadable(expand("~/.vimrc.local"))
+    source ~/.vimrc.local
+endif

@@ -5,7 +5,7 @@ Al Idian <al.idian@acm.org>
 These are my personal dotfiles, along with various configuration-related things.
 For my own convenience, a simple bash script is included to quickly create symbolic links.
 
-Setup:
+== Setup
 
 1. Clone this repo.
 
@@ -15,6 +15,9 @@ Setup:
 * Each row corresponds to a link and is space-delimited.
 * The first field is a tag used to identify which lines `dotfiles` should read.
 * The second and third fields are the `target` and `link`, respectively.
+* A relative `target` is resolved against the directory containing the input file.
+* A relative `link` (or one starting with `~/`) is resolved against `$HOME`.
+* Absolute paths are used as-is.
 
 3. Run `dotfiles`.
 
@@ -22,5 +25,24 @@ Setup:
 [source,bash]
 ----
 chmod 700 ./dotfiles
-./dotfiles --file config --tag linux
+./dotfiles --file config --tag base
+----
+
+== Local overrides
+
+Each config loads an optional local file last, so a machine can add to or override these settings.
+Missing local files are skipped.
+
+* `~/.bash_env.local`: PATH and environment variables (all shells).
+* `~/.bashrc.local`: aliases, functions and prompt (interactive shells only).
+* `~/.gitconfig.local`: included by `~/.gitconfig`.
+* `~/.tmux.local.conf`: sourced by `~/.tmux.conf`.
+* `~/.vimrc.local`: sourced by `~/.vimrc`.
+
+Another repo can provide these files and reuse the `dotfiles` script, e.g. by adding this repo as a submodule:
+
+[source,bash]
+----
+base/dotfiles --file base/config --tag base
+base/dotfiles --file config --tag work
 ----

@@ -28,6 +28,10 @@ while [[ $# -gt 0 ]]; do
         -h | --help)    print_help
                         exit 0
                         ;;
+        *)              echo "$PROGRAM_NAME: Unknown option: '$1'." >&2
+                        print_help
+                        exit 1
+                        ;;
     esac
     shift
 done
@@ -49,6 +53,16 @@ if [[ ! -f "$file" ]]; then
     exit 1
 fi
 
+# Check a tag was given
+if [[ -z "$tag" ]]; then
+    echo "${RED}$PROGRAM_NAME: No tag given.${RESET}" >&2
+    print_help
+    exit 1
+fi
+
+# Relative targets are resolved against the directory containing the file
+base_dir="$(cd "$(dirname "$file")" && pwd)"
+
 echo "Parsing '$file' for entries under '$tag'."
 
 while read -r line || [[ -n "$line" ]]; do
@@ -60,6 +74,19 @@ while read -r line || [[ -n "$line" ]]; do
     IFS=' ' read -r curr_tag target link <<< "$(tr -s ' ' <<< "$line")"
 
     if [[ "$curr_tag" == "$tag" ]]; then
+
+        # Resolve relative paths:
+        # - Targets are relative to the directory containing the file.
+        # - Links are relative to the home directory ('~/' is also accepted).
+        if [[ "$target" != /* ]]; then
+            target="$base_dir/$target"
+        fi
+
+        if [[ "$link" == "~/"* ]]; then
+            link="$HOME/${link#\~/}"
+        elif [[ "$link" != /* ]]; then
+            link="$HOME/$link"
+        fi
 
         # Check target exists
         if [[ ! -f "$target" ]]; then
